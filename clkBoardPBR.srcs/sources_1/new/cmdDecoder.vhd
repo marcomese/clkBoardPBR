@@ -50,9 +50,9 @@ port(
     selfTrgScale       : out std_logic_vector(2 downto 0);
     selfTrgPeriod      : out std_logic_vector(12 downto 0);
     ledTrgEn           : out std_logic_vector(1 downto 0);
-    xGammaChannel      : out std_logic_vector(zynqNum-1 downto 0);
     masterSlave        : out std_logic_vector(31 downto 0);
     runTimeout         : out std_logic_vector(15 downto 0);
+    flagsGateWidth     : out std_logic_vector(15 downto 0);
     -- pulse outputs
     release_busy       : out std_logic;
     trg_command        : out std_logic;
@@ -97,22 +97,25 @@ constant CMD_CHN      : std_logic_vector(7 downto 0) := x"3C";
 
 constant ARG_ON       : std_logic_vector(7 downto 0) := x"0F"; -- start, set, enable, on, internal, soft, configure, pps gps, counter l1, gps 1, led 1
 constant ARG_OFF      : std_logic_vector(7 downto 0) := x"F0"; -- stop, release, disable, off, external, pps clkb, counter evt, gps 2, led 2
-constant ARG_PPS      : std_logic_vector(7 downto 0) := x"33"; -- trg pps, pps auto, counter gtu, ch xgamma
+constant ARG_PPS      : std_logic_vector(7 downto 0) := x"33"; -- trg pps, pps auto, counter gtu
 constant ARG_NORMAL   : std_logic_vector(7 downto 0) := x"CC"; -- trg normal, counter all
 constant ARG_CLKB     : std_logic_vector(7 downto 0) := x"55"; -- trg clkb
 constant ARG_SELF     : std_logic_vector(7 downto 0) := x"AA"; -- trg self
 constant ARG_ALL      : std_logic_vector(7 downto 0) := x"FF"; -- channel "all" (ARG1)
 constant ARG_HLED     : std_logic_vector(7 downto 0) := x"66"; -- trg hled
+constant ARG_FLG      : std_logic_vector(7 downto 0) := x"3C"; -- trg flagwidth
 
-constant STATUS_USED  : integer := 14 + extTrgNum + 2*ppsNum + 4*zynqNum;
+constant STATUS_USED  : integer := 32 + extTrgNum + 2*ppsNum + 3*zynqNum;
 constant STATUS_PAD   : integer := statusLen - STATUS_USED;
 
 constant MSTR_STR     : std_logic_vector(31 downto 0) := x"4D_53_54_52";
 constant SLV_STR      : std_logic_vector(31 downto 0) := x"53_4C_56_20";
 
 constant TOUT_DEFAULT : std_logic_vector(15 downto 0) := std_logic_vector(to_unsigned(15, 16));
+constant GATE_DEFAULT : std_logic_vector(15 downto 0) := std_logic_vector(to_unsigned(100, 16)); -- clock cycles (1 us at 100 MHz)
 
 signal   runTOutSig   : std_logic_vector(15 downto 0);
+signal   flagsGateSig : std_logic_vector(15 downto 0);
 
 signal dataRecvFF,
        dataRecvFall,
@@ -125,9 +128,10 @@ signal dataRecvFF,
        gtuSelSig     : std_logic;
 
 signal ext_trg_en_s  : std_logic_vector(extTrgNum-1 downto 0) := (others => '0');
-signal zynq_en_s,
-       xGChSig       : std_logic_vector(zynqNum-1 downto 0)   := (others => '0');
+signal zynq_en_s     : std_logic_vector(zynqNum-1 downto 0)   := (others => '0');
 signal pps_en_s      : std_logic_vector(ppsNum-1 downto 0)    := (others => '0');
+
+signal ledTrgEnSig   : std_logic_vector(1 downto 0);
 
 signal cmdSig,
        arg0Sig,
@@ -151,10 +155,11 @@ pps_trg         <= pps_trg_s;
 ext_trg_en      <= ext_trg_en_s;
 clk40M_sel      <= clk40MSelSig;
 gtu_sel         <= gtuSelSig;
-xGammaChannel   <= xGChSig;
+ledTrgEn        <= ledTrgEnSig;
 masterSlave     <= mstrSlvSig;
 dataRecvFall    <= dataRecvFF and not data_received;
 runTimeout      <= runTOutSig;
+flagsGateWidth  <= flagsGateSig;
 status_register <= std_logic_vector(to_unsigned(0, STATUS_PAD)) &
                    busy            &   -- zynqNum   bit
                    zynq_en_s       &   -- zynqNum   bit
@@ -162,7 +167,8 @@ status_register <= std_logic_vector(to_unsigned(0, STATUS_PAD)) &
                    pps_en_s        &   -- ppsNum    bit
                    ext_trg_en_s    &   -- extTrgNum bit
                    timeoutFlag     &   -- zynqNum   bit
-                   xGChSig         &   -- zynqNum   bit
+                   flagsGateSig    &   -- 16 bit -> 16..31
+                   ledTrgEnSig     &   -- 2 bit  -> 14..15
                    clk40MSelSig    &   -- 1 bit  -> 13
                    gtuSelSig       &   -- 1 bit  -> 12
                    timeout         &   -- 1 bit  -> 11
@@ -247,9 +253,9 @@ begin
             selfTrgEn     <= '0';
             selfTrgScale  <= (others => '0');
             selfTrgPeriod <= (others => '0');
-            ledTrgEn      <= (others => '0');
-            xGChSig       <= (others => '0');
+            ledTrgEnSig   <= (others => '0');
             runTOutSig    <= TOUT_DEFAULT;
+            flagsGateSig  <= GATE_DEFAULT;
         else
             if cmdReady = '1' then
                 case cmdSig is
@@ -305,13 +311,15 @@ begin
                             selfTrgScale    <= scale;
                             selfTrgPeriod   <= period;
                         elsif arg0Sig = ARG_HLED and arg1Sig = ARG_ON and arg2Sig = ARG_OFF then -- trg hled 1 off
-                            ledTrgEn(0)     <= '0';
+                            ledTrgEnSig(0)  <= '0';
                         elsif arg0Sig = ARG_HLED and arg1Sig = ARG_ON and arg2Sig = ARG_ON then -- trg hled 1 on
-                            ledTrgEn(0)     <= '1';
+                            ledTrgEnSig(0)  <= '1';
                         elsif arg0Sig = ARG_HLED and arg1Sig = ARG_OFF and arg2Sig = ARG_OFF then -- trg hled 2 off
-                            ledTrgEn(1)     <= '0';
+                            ledTrgEnSig(1)  <= '0';
                         elsif arg0Sig = ARG_HLED and arg1Sig = ARG_OFF and arg2Sig = ARG_ON then -- trg hled 2 on
-                            ledTrgEn(1)     <= '1';
+                            ledTrgEnSig(1)  <= '1';
+                        elsif arg0Sig = ARG_FLG then -- trg flagwidth <hi:lo> (clock cycles, 0 = flags sampled at the trigger only)
+                            flagsGateSig    <= arg1Sig & arg2Sig;
                         else
                             send_nack <= '1';
                         end if;
@@ -392,11 +400,6 @@ begin
                             zynq_en_s(numIdx(arg1Sig)) <= '0';
                         elsif arg0Sig = ARG_OFF and arg1Sig = ARG_ALL then -- ch disable <n>
                             zynq_en_s <= (others => '0');
-                        elsif arg0Sig = ARG_PPS and arg1Sig = ARG_ON and numIdx(arg2Sig) < zynqNum then -- ch xgamma on <n>
-                            xGChSig                  <= (others => '0');
-                            xGChSig(numIdx(arg2Sig)) <= '1';
-                        elsif arg0Sig = ARG_PPS and arg1Sig = ARG_OFF then -- ch xgamma off
-                            xGChSig <= (others => '0'); 
                         else
                             send_nack <= '1';
                         end if;

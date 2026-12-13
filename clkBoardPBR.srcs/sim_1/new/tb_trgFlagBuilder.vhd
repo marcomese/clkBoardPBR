@@ -11,18 +11,20 @@ constant clkPeriod     : time     := 10 ns;
 constant trgNum        : integer  := 4;
 constant extTrgNum     : positive := 2;
 constant gpsNum        : positive := 2;
-constant nGtuLen       : positive := 4;
-constant nClkTOut      : positive := 100;
+constant nGtu          : positive := 4;    -- busy length after a trigger, in GTUs
+constant nClkTick      : positive := 100;  -- clock cycles per timeout unit
 constant nClkRst       : positive := 32;
 constant sigWidth      : positive := 10;
+constant gateClk       : natural  := 100;  -- flags gate in clock cycles (1 us at 100 MHz)
 
 signal clk             : std_logic := '1';
 signal rst             : std_logic := '1';
 signal running         : std_logic := '0';
 signal trgIn           : std_logic_vector(trgNum-1 downto 0) := (others => '0');
+signal gateWidth       : std_logic_vector(15 downto 0) := std_logic_vector(to_unsigned(gateClk, 16));
 signal ready           : std_logic := '0';
 signal triggerFlags    : std_logic_vector(trgNum-1 downto 0) := (others => '0');
-signal gtuTick         : std_logic;
+signal gtuTick         : std_logic := '0';
 signal fsmState        : std_logic_vector(3 downto 0) := (others => '0');
 signal trigger_in      : std_logic_vector(trgNum-1 downto 0) := (others => '0');
 signal trgExtended     : std_logic_vector(trgNum-1 downto 0) := (others => '0');
@@ -34,11 +36,14 @@ signal release_busy    : std_logic := '0';
 signal trigger_command : std_logic := '0';
 signal trigger_ext     : std_logic_vector(extTrgNum-1 downto 0) := (others => '0');
 signal triggerExtMask  : std_logic_vector(extTrgNum-1 downto 0) := (others => '0');
+signal selfTrgEn       : std_logic := '0';
+signal selfTrgIn       : std_logic := '0';
 signal ppsTrgEn        : std_logic := '0';
 signal PPS             : std_logic := '0';
-signal N_gtu           : std_logic_vector(nGtuLen-1 downto 0) := (others => '0');
 signal plToAxiSBusy    : std_logic := '0';
 signal fifoFull        : std_logic := '0';
+signal acqStatusIn     : std_logic := '1';
+signal tOutUnits       : std_logic_vector(15 downto 0) := std_logic_vector(to_unsigned(10, 16));
 signal trigger_out     : std_logic := '0';
 signal busy            : std_logic := '0';
 signal reset_counters  : std_logic := '0';
@@ -60,6 +65,14 @@ begin
     trigger_in <= "0100";
     wait for clkPeriod;
     trigger_in <= "0000";
+    wait for clkPeriod*10;
+    trigger_in <= "0001";
+    wait for clkPeriod;
+    trigger_in <= "0000";
+    wait for clkPeriod*5;
+    trigger_in <= "0010";
+    wait for clkPeriod;
+    trigger_in <= "0000";
 
     wait;
 end process;
@@ -70,7 +83,7 @@ clk <= not clk after clkPeriod/2;
 
 trgFlagBuilderInst: entity work.trgFlagBuilder
 generic map(
-    trgNum => trgNum
+    trgNum       => trgNum
 )
 port map(
     clk          => clk,
@@ -78,6 +91,7 @@ port map(
     running      => running,
     trg_out      => trigger_out,
     trgIn        => trgExtended,
+    gateWidth    => gateWidth,
     ready        => ready,
     triggerFlags => triggerFlags
 );
@@ -99,8 +113,8 @@ generic map(
     extTrgNum => extTrgNum,
     zynqNum   => trgNum,
     gpsNum    => gpsNum,
-    nGtuLen   => nGtuLen,
-    nClkTOut  => nClkTOut,
+    N_gtu     => nGtu,
+    nClkTick  => nClkTick,
     nClkRst   => nClkRst
 )
 port map(
@@ -117,15 +131,18 @@ port map(
     trigger_command => trigger_command,
     trigger_ext     => trigger_ext,
     triggerExtMask  => triggerExtMask,
+    selfTrgEn       => selfTrgEn,
+    selfTrgIn       => selfTrgIn,
     ppsTrgEn        => ppsTrgEn,
     PPS             => PPS,
-    N_gtu           => N_gtu,
     plToAxiSBusy    => plToAxiSBusy,
     fifoFull        => fifoFull,
+    acqStatusIn     => acqStatusIn,
     trigger_out     => trigger_out,
     busy            => busy,
     reset_counters  => reset_counters,
     fifoRst         => fifoRst,
+    tOutUnits       => tOutUnits,
     timeout         => timeout,
     timeoutFlag     => timeoutFlag,
     running         => running

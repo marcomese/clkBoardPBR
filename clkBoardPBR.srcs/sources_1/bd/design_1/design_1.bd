@@ -2931,6 +2931,11 @@
                   }
                 }
               },
+              "gateWidth": {
+                "direction": "I",
+                "left": "15",
+                "right": "0"
+              },
               "ready": {
                 "direction": "O"
               },
@@ -3123,17 +3128,17 @@
                   }
                 }
               },
-              "xGammaChannel": {
-                "direction": "O",
-                "left": "6",
-                "right": "0"
-              },
               "masterSlave": {
                 "direction": "O",
                 "left": "31",
                 "right": "0"
               },
               "runTimeout": {
+                "direction": "O",
+                "left": "15",
+                "right": "0"
+              },
+              "flagsGateWidth": {
                 "direction": "O",
                 "left": "15",
                 "right": "0"
@@ -3389,6 +3394,12 @@
               "run_control_fsm_0/triggerExtMask"
             ]
           },
+          "command_decoder_0_flagsGateWidth": {
+            "ports": [
+              "command_decoder_0/flagsGateWidth",
+              "trgFlagBuilder_0/gateWidth"
+            ]
+          },
           "command_decoder_0_gps_auto": {
             "ports": [
               "command_decoder_0/pps_auto",
@@ -3553,9 +3564,9 @@
             "ports": [
               "clk",
               "pulseExtender_0/clk",
-              "trgFlagBuilder_0/clk",
               "run_control_fsm_0/clock",
               "selfTrigger_0/clk",
+              "trgFlagBuilder_0/clk",
               "command_decoder_0/clk"
             ]
           },
@@ -3569,9 +3580,9 @@
             "ports": [
               "rst",
               "pulseExtender_0/rst",
-              "trgFlagBuilder_0/rst",
               "run_control_fsm_0/reset",
               "selfTrigger_0/rst",
+              "trgFlagBuilder_0/rst",
               "command_decoder_0/rst"
             ]
           },
