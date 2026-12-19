@@ -27,11 +27,11 @@ port(
     enable     : in  std_logic;
     clear      : in  std_logic;
     trgIn      : in  std_logic;
-    ledTrgEnIn : in  std_logic_vector(1 downto 0);
     ppsAuto    : in  std_logic;
     ppsSel     : in  std_logic_vector(ppsNum-1 downto 0);
     ppsPres    : in  std_logic_vector(ppsNum-1 downto 0);
     ppsEdgeIn  : in  std_logic_vector(ppsNum-1 downto 0);
+    ppsGate    : in  std_logic;
     ppsOut     : out std_logic;
     ppsEdgeOut : out std_logic;
     ppsCnt     : out std_logic_vector(31 downto 0)
@@ -42,11 +42,11 @@ architecture Behavioral of ppsControl is
 
 signal   secCounter    : integer range 0 to clkFreq-1;
 
-signal   enableSig,
-         enableFF,
+signal   enableFF,
          runStarted,
          internalPPS,
          ppsEdgeSig,
+         ppsGated,
          secCounterEn,
          secCounterRst : std_logic;
 
@@ -57,13 +57,13 @@ signal   ppsCntSig     : unsigned(31 downto 0);
 
 begin
 
-enableSig     <= enable or or_reduce(ledTrgEnIn);
-
 runStarted    <= enable and not enableFF;
 
-ppsOut        <= ppsOutSig(0);
+ppsGated      <= ppsEdgeSig and ppsGate;
 
-ppsEdgeSlv(0) <= ppsEdgeSig;
+ppsEdgeSlv(0) <= ppsGated;
+
+ppsOut        <= ppsOutSig(0);
 
 runStrtProc: process(clk)
 begin
@@ -90,12 +90,12 @@ end process;
 ppsMuxInst: process(clk)
 begin
     if rising_edge(clk) then
-        if rst = '1' or enableSig = '0' then
+        if rst = '1' or enable = '0' then
             ppsEdgeSig    <= '0';
             ppsEdgeOut    <= '0';
             secCounterEn  <= '0';
             secCounterRst <= '1';
-        elsif enableSig = '1' then
+        elsif enable = '1' then
             ppsEdgeOut <= ppsEdgeSig;
 
             if ppsAuto = '1' then
@@ -151,7 +151,7 @@ begin
         else
             if clear = '1' or enable = '0' then
                 ppsCntSig <= (others => '0');
-            elsif ppsEdgeSig = '1' then
+            elsif ppsGated = '1' then
                 ppsCntSig <= ppsCntSig + 1;
             end if;
         end if;

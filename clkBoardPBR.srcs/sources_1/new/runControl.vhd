@@ -7,7 +7,6 @@
 --      1: 2021_12_28: inserito busy da ZYNQ
 --                     cosa fare se questo segnale e' sempre alto? inserire un comando di maschera da cpu?
 --      3.1: 2022_08_13: inserito trigger da PPS
---                                           NB: PPS = PPS and TRG_DA_PPS_ON (status_register(9))
 --                       cambiato uscita da busy_state
 --                       cambiato uscita da trOr_state
 --                       cambiato valore di busy_tr_i in busy_zynq_state
@@ -55,6 +54,7 @@ port(
     selfTrgIn       : in  std_logic;
     ppsTrgEn        : in  std_logic;
     PPS             : in  std_logic;
+    ppsGate         : out std_logic;
     plToAxiSBusy    : in  std_logic;
     fifoFull        : in  std_logic;
     acqStatusIn     : in  std_logic;
@@ -123,7 +123,8 @@ signal busy_i,
        tOutEnRise,
        tOutRst,
        busyZynqMng,
-       mstrAcqStatus    : std_logic;
+       mstrAcqStatus,
+       firstPPSRecv     : std_logic;
 
 signal extTrgMasked     : std_logic_vector(extTrgNum-1 downto 0);
 
@@ -142,54 +143,63 @@ signal busyAndZynq,
 
 begin
 
-busyAndZynq    <= busy_in and zynq_on;
+busyAndZynq      <= busy_in and zynq_on;
 
-busy_zynq      <= or_reduce(busyAndZynq);
+busy_zynq        <= or_reduce(busyAndZynq);
 
-fsmState       <= fsmStateSig;
+fsmState         <= fsmStateSig;
 
-triggerAndZynq <= trigger_in and zynq_on;
+triggerAndZynq   <= trigger_in and zynq_on;
 
-triggerOr      <= or_reduce(triggerAndZynq);
+triggerOr        <= or_reduce(triggerAndZynq);
 
-extTrgMasked   <= trigger_ext and triggerExtMask;
+extTrgMasked     <= trigger_ext and triggerExtMask;
 
-trigger_out    <= triggerOutSig;
+trigger_out      <= triggerOutSig;
 
-busy           <= busy_s or fifoFull;
+busy             <= busy_s or fifoFull;
 
-runActiveSig   <= run_val and not timeoutSig;
+runActiveSig     <= run_val and not timeoutSig;
 
 runActiveFalling <= runActiveFF and not runActiveSig;
 
-running        <= runningSig;
+running          <= runningSig;
 
-timeout        <= timeoutSig;
+timeout          <= timeoutSig;
 
-fifoRst        <= fifoRstSig;
+fifoRst          <= fifoRstSig;
 
-mstrAcqStatus  <= acqStatusIn or not triggerExtMask(0);
+mstrAcqStatus    <= acqStatusIn or not triggerExtMask(0);
 
-busyZynqMng    <= '1' when pres_state = busy_zynq_state else '0';
+busyZynqMng      <= '1' when pres_state = busy_zynq_state else '0';
 
 reset_counters_i <= runActiveSig and not runningSig;
 
-tOutEn         <= ((run_val and not runningSig) or busyZynqMng) and mstrAcqStatus;
+tOutEn           <= ((run_val and not runningSig) or busyZynqMng) and mstrAcqStatus;
 
-tOutEnRise     <= tOutEn and not tOutEnFF;
+tOutEnRise       <= tOutEn and not tOutEnFF;
 
-tOutExp <= '1' when tOutEn = '1' and timeoutSig = '0' and tOutCnt = 0 and tOutTick = 0 else '0';
+tOutExp          <= '1' when tOutEn = '1' and timeoutSig = '0' and tOutCnt = 0 and tOutTick = 0 else '0';
+
+ppsGate          <= firstPPSRecv;
 
 runningProc: process(clock)
 begin
     if rising_edge(clock) then
         if reset = '1' then
-            runActiveFF <= '0';
-            runningSig  <= '0';
+            runActiveFF  <= '0';
+            runningSig   <= '0';
+            firstPPSRecv <= '0';
         else
             runActiveFF <= runActiveSig;
 
-            if runActiveSig = '1' and busy_zynq = '0' then
+            if runActiveSig = '0' then
+                firstPPSRecv <= '0';
+            elsif (PPS = '1' and busy_zynq = '0') or triggerExtMask(0) = '1' then
+                firstPPSRecv <= '1';
+            end if;
+
+            if runActiveSig = '1' and busy_zynq = '0' and firstPPSRecv = '1' then
                 runningSig <= '1';
             elsif runActiveFalling = '1' then
                 runningSig <= '0';
@@ -276,19 +286,19 @@ end process;
 
 COMB_PROC: process(pres_state, triggerOr, busy_zynq,
                    runActiveSig, cmd_busy, trigger_command, selfTrgEn, selfTrgIn,
-                   GTU_count, trigger_ext, PPS, extTrgMasked, fifoFull, ppsTrgEn, plToAxiSBusy,
+                   GTU_count, trigger_ext, PPS, firstPPSRecv, extTrgMasked, fifoFull, ppsTrgEn, plToAxiSBusy,
                    release_busy, mstrAcqStatus)
 begin
     next_state <= pres_state;
     
     case pres_state is
         when idle_state =>
-            if runActiveSig = '0' then
-                next_state <= idle_state;
-            else
+            if runActiveSig = '1' and firstPPSRecv = '1' then
                 next_state <= start_run_state;
+            else
+                next_state <= idle_state;
             end if;
-        
+
         when start_run_state =>
             if runActiveSig = '0' then
                 next_state <= idle_state;
