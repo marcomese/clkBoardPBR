@@ -96,13 +96,12 @@ begin
             secCounterEn  <= '0';
             secCounterRst <= '1';
         elsif enable = '1' then
-            ppsEdgeOut <= ppsEdgeSig;
+            ppsEdgeSig    <= internalPPS;
+            secCounterEn  <= '1';
+            secCounterRst <= '0';
+            ppsEdgeOut    <= ppsEdgeSig;
 
             if ppsAuto = '1' then
-                ppsEdgeSig    <= internalPPS;
-                secCounterEn  <= '1';
-                secCounterRst <= '0';
-            
                 for g in ppsNum-1 downto 0 loop        -- the LSB of ppsPres has priority (IN1bit1->gps2,
                     if ppsPres(g) = '1' then           --                                  IN1bit0->gps1,
                         ppsEdgeSig    <= ppsEdgeIn(g); --                                  IN0bit0->CC clk pps) <- highest priority
@@ -111,10 +110,6 @@ begin
                     end if;
                 end loop;
             else
-                ppsEdgeSig    <= '0';
-                secCounterEn  <= '0';
-                secCounterRst <= '0';
-    
                 for g in ppsNum-1 downto 0 loop
                     if ppsSel(g) = '1' then
                         ppsEdgeSig    <= ppsEdgeIn(g);

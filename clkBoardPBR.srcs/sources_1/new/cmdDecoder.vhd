@@ -100,7 +100,7 @@ constant ARG_OFF      : std_logic_vector(7 downto 0) := x"F0"; -- stop, release,
 constant ARG_PPS      : std_logic_vector(7 downto 0) := x"33"; -- trg pps, pps auto, counter gtu
 constant ARG_NORMAL   : std_logic_vector(7 downto 0) := x"CC"; -- trg normal, counter all
 constant ARG_CLKB     : std_logic_vector(7 downto 0) := x"55"; -- trg clkb
-constant ARG_SELF     : std_logic_vector(7 downto 0) := x"AA"; -- trg self
+constant ARG_SELF     : std_logic_vector(7 downto 0) := x"AA"; -- trg self, pps internal
 constant ARG_ALL      : std_logic_vector(7 downto 0) := x"FF"; -- channel "all" (ARG1)
 constant ARG_HLED     : std_logic_vector(7 downto 0) := x"66"; -- trg hled
 constant ARG_FLG      : std_logic_vector(7 downto 0) := x"3C"; -- trg flagwidth
@@ -350,6 +350,9 @@ begin
                         elsif arg0Sig = ARG_PPS then -- pps auto
                             pps_en_s   <= (others => '0');
                             pps_auto_s <= '1';
+                        elsif arg0Sig = ARG_SELF then -- pps internal
+                            pps_en_s   <= (others => '0');
+                            pps_auto_s <= '0';
                         else
                             send_nack <= '1';
                         end if;

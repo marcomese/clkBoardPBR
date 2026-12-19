@@ -3362,8 +3362,8 @@
           "Net1": {
             "ports": [
               "plToAxiSBusy",
-              "command_decoder_0/plToAxiSBusy",
-              "run_control_fsm_0/plToAxiSBusy"
+              "run_control_fsm_0/plToAxiSBusy",
+              "command_decoder_0/plToAxiSBusy"
             ]
           },
           "acqStatusIn_1": {
@@ -3375,8 +3375,8 @@
           "axis_data_fifo_0_prog_full": {
             "ports": [
               "fifoFull",
-              "command_decoder_0/fifoFull",
-              "run_control_fsm_0/fifoFull"
+              "run_control_fsm_0/fifoFull",
+              "command_decoder_0/fifoFull"
             ]
           },
           "command_decoder_0_clk40M_sel": {
@@ -3576,8 +3576,8 @@
               "pulseExtender_0/clk",
               "selfTrigger_0/clk",
               "trgFlagBuilder_0/clk",
-              "command_decoder_0/clk",
-              "run_control_fsm_0/clock"
+              "run_control_fsm_0/clock",
+              "command_decoder_0/clk"
             ]
           },
           "pulseExtender_0_sigOut": {
@@ -3592,8 +3592,8 @@
               "pulseExtender_0/rst",
               "selfTrigger_0/rst",
               "trgFlagBuilder_0/rst",
-              "command_decoder_0/rst",
-              "run_control_fsm_0/reset"
+              "run_control_fsm_0/reset",
+              "command_decoder_0/rst"
             ]
           },
           "run_control_fsm_0_busy": {
@@ -3663,8 +3663,8 @@
           "synchronizers_0_busySync": {
             "ports": [
               "busy",
-              "command_decoder_0/busy",
-              "run_control_fsm_0/busy_in"
+              "run_control_fsm_0/busy_in",
+              "command_decoder_0/busy"
             ]
           },
           "synchronizers_0_extTrgSync": {
